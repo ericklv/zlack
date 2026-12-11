@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-11
+
+### Added
+
+- **Choose where downloads go**: Saving a file or image opens the native "Save as" dialog, starting in Downloads and then in the last folder used. "Open folder" in the saved toast opens that folder.
+
+### Fixed
+
+- **Links froze the app on Linux**: Opening a link waited for `xdg-open` on the main thread, which some browsers never release. Links, the downloads folder and browser sign-in now open without waiting.
+- **Some attachments could not be downloaded**: Files the page cannot read (e.g. JSON, blocked by CORS) are downloaded in Rust with the session cookies, which are only sent to slack.com hosts.
+
+### Changed
+
+- **Upstream 1.7.0**: Rebased on upstream 1.7.0, bringing in Google and SSO sign-in through the browser, secured downloads and workspace switching checks.
+
 ## [1.7.0] - 2026-11-25
 
 ### Security
