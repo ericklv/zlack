@@ -20,6 +20,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Upstream 1.7.0**: Rebased on upstream 1.7.0, bringing in Google and SSO sign-in through the browser, secured downloads and workspace switching checks.
 
+## [1.8.0] - 2026-12-16
+
+### Fixed
+
+- **Signing in on Linux** ([#24](https://github.com/sanguneo/zlack/pull/24), ported from [#7](https://github.com/sanguneo/zlack/pull/7) by @dhabyx): On Linux, email or TOTP sign-in could end on a `slack://` navigation that WebKitGTK rejects with "The URL can't be shown". Zlack now retries once per view in the same window with `https://app.slack.com/client`, without passing on the link's query or token and without launching another program. macOS and Windows are unchanged.
+- **Opening a third workspace** ([#21](https://github.com/sanguneo/zlack/pull/21)): Opening a third workspace closed one of the two loaded windows and removed its rail button and badge, often the startup workspace. The startup window is no longer unloaded; the workspace opened longest ago is, and badge updates no longer change that order. An unloaded workspace keeps its rail button, dimmed, with its last known mention or unread badge (a gray ring when unknown) and its tray state; clicking it or pressing Ctrl+number loads it again.
+
+### Documentation
+
+- **README** ([#27](https://github.com/sanguneo/zlack/pull/27)): README.md and README.ko.md rewritten in plain language, with every statement checked against the code and release assets.
+- **Social preview image** ([#28](https://github.com/sanguneo/zlack/pull/28)): New `docs/og.png` built from the app icon, with its HTML source and a vector icon in `docs/og/`. It is also the image at the top of the README.
+
+## [1.7.1] - 2026-12-16
+
+### Fixed
+
+- **Downloads over 256 KiB** ([#23](https://github.com/sanguneo/zlack/pull/23)): Every file larger than one 256 KiB chunk failed with `Download failed: TooLarge`, because the size pre-check counted the base64 `=` padding as payload bytes. Padding is now left out of the estimate; the exact check after decoding still rejects anything over the limit. Images saved at exactly the image size limit were refused for the same reason and now save too.
+- **Cancelling a download is not a failure** ([#19](https://github.com/sanguneo/zlack/pull/19)): Pressing Cancel in the download approval dialog used to show `Download failed: ApprovalDeclined` (or `Image save failed` for images). A declined approval now ends quietly after the usual cleanup; real save errors still show a failure toast.
+- **`slack://channel` and `slack://open` links** ([#22](https://github.com/sanguneo/zlack/pull/22)): Deep links of the documented forms `slack://open?team=<TEAM_ID>` and `slack://channel?team=<TEAM_ID>&id=<CHANNEL_ID>` now open that workspace and channel, both while Zlack is running and when the link launches it. Links with missing or malformed IDs are ignored as before and only bring the window forward.
+- **Windows notification center clicks** ([#26](https://github.com/sanguneo/zlack/pull/26)): Clicking a notification from the Windows notification center (Win+N) now opens its conversation. Toasts carry a `slack://channel` launch link that goes through the deep-link handling above, and a click that arrives both as a toast activation and as a link opens the conversation only once. Toasts are built directly with the WinRT API instead of `tauri-winrt-notification`, which cannot set a launch link.
+- **Opening a new workspace from the sign-in list** ([#25](https://github.com/sanguneo/zlack/pull/25)): After signing in to another workspace, the "Open" button for a workspace not yet in Zlack did nothing. Those `app.slack.com/t/<domain>/login/z-app-…` links are now treated as sign-in pages and open inside Zlack, next to the other workspaces.
+
 ## [1.7.0] - 2026-11-25
 
 ### Security

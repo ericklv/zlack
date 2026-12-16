@@ -892,15 +892,15 @@ function processBadgeSocketMessage(data) {
             button.appendChild(badge);
         }
         Object.assign(badge.style, {
-            display: state === 'mention' || state === 'unread' ? 'block' : 'none',
+            display: state === 'mention' || state === 'unread' || state === 'unknown' ? 'block' : 'none',
             position: 'absolute',
             top: '3px',
             right: '3px',
             width: '11px',
             height: '11px',
             borderRadius: '999px',
-            border: '2px solid var(--sk_primary_background, #1a1d21)',
-            background: state === 'mention' ? '#e01e5a' : '#36c5f0',
+            border: state === 'unknown' ? '2px solid #9a9b9e' : '2px solid var(--sk_primary_background, #1a1d21)',
+            background: state === 'mention' ? '#e01e5a' : state === 'unknown' ? 'transparent' : '#36c5f0',
             zIndex: '2',
             pointerEvents: 'none',
         });
@@ -968,8 +968,12 @@ function processBadgeSocketMessage(data) {
             button.type = 'button';
             button.className = 'c-button-unstyled p-account_switcher zlack-workspace-native-button';
             button.dataset.zlackWorkspaceTeam = info.team;
-            button.setAttribute('aria-label', name);
-            button.title = name;
+            // Evicted to save memory: Zlack does not watch it until it is opened again.
+            const asleep = info.loaded === false;
+            const label = asleep ? `${name} (not loaded, new messages unknown)` : name;
+            button.setAttribute('aria-label', label);
+            button.title = label;
+            if (asleep) button.style.opacity = '0.55';
             applyWorkspaceIcon(button, info);
             setWorkspaceBadge(button, info.badge || 'none');
             container.appendChild(button);
@@ -1453,15 +1457,36 @@ document.addEventListener('click', (e) => {
 // look like files.slack.com/files-pri/T…-F…/download/name. Everything else
 // keeps its existing navigation behavior.
 function zlackIsSlackFileDownload(anchor, parsed) {
+    if (zlackIsPageBlobDownload(anchor, parsed)) return true;
     if (!zlackIsSlackUrl(parsed)) return false;
     return anchor.hasAttribute('download') || /\/download\//i.test(parsed.pathname);
 }
+
+// Slack's file viewer saves through <a download href="blob:..."> holding bytes it already fetched.
+function zlackIsPageBlobDownload(anchor, parsed) {
+    return Boolean(parsed)
+        && parsed.protocol === 'blob:'
+        && parsed.origin === window.location.origin
+        && anchor.hasAttribute('download');
+}
+
+// That anchor is often clicked while detached, so the document click listener never sees it.
+const zlackOriginalAnchorClick = HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click = function () {
+    if (!this.isConnected && this.href) {
+        const parsed = zlackUrl(this.href);
+        if (parsed && zlackIsSlackFileDownload(this, parsed)) {
+            zlackDownloadFile(parsed.href, this);
+            return;
+        }
+    }
+    return zlackOriginalAnchorClick.apply(this, arguments);
+};
 
 function zlackAuthenticatedFetch(url) {
     const fetchImpl = typeof originalFetch === 'function' ? originalFetch : window.fetch;
     return fetchImpl(url, { credentials: 'include', cache: 'no-store' });
 }
-
 
 function zlackToBase64(bytes) {
     let binary = '';
@@ -1565,6 +1590,7 @@ async function zlackDownloadFile(url, anchor) {
         try {
             response = await zlackAuthenticatedFetch(url);
         } catch (error) {
+            if (!ZlackDownloadTransfer.shouldDownloadNatively(error, navigator.onLine)) throw error;
             // The page cannot read some Slack file URLs (CORS); let Rust fetch with the session cookies.
             console.warn('Zlack: page fetch failed, downloading natively', error);
             await zlackDownloadFileNatively(url, anchor);
@@ -1618,6 +1644,7 @@ async function zlackDownloadFile(url, anchor) {
                 console.error('Zlack: download cleanup failed', cancelError);
             });
         }
+        if (ZlackDownloadTransfer.isApprovalDeclined(error)) return;
         console.error('Zlack: file download failed', error);
         zlackPageToast('Download failed: ' + zlackErrorText(error));
     }
@@ -1706,7 +1733,7 @@ function zlackErrorText(error) {
         let authorization = null;
         try {
             const blob = await fetchImageBlob(url);
-            authorization = await tauriInvoke('authorize_download', { filename });
+            authorization = await tauriInvoke('authorize_download', { filename, mime: blob.type || '' });
             const bytes = new Uint8Array(await blob.arrayBuffer());
             const savedPath = await tauriInvoke('save_image', {
                 authorization,
@@ -1819,6 +1846,7 @@ function zlackErrorText(error) {
             {
                 label: 'Save',
                 action: () => saveImage(url, element).catch((error) => {
+                    if (ZlackDownloadTransfer.isApprovalDeclined(error)) return;
                     console.error('Zlack: image save failed', error);
                     zlackPageToast('Image save failed');
                 }),
