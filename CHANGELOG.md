@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-16
+
+### Fixed
+
+- **Image viewer download**: The download button in Slack's image viewer saved through a detached `blob:` link that bypassed Zlack. It now goes through the regular download flow.
+- **Cancelling a save is silent**: Pressing Cancel in the save dialog no longer shows `Download failed`.
+- **Offline downloads fail right away**: The native fallback only runs for CORS-blocked fetches, so a network error is reported before any dialog opens.
+- **Image names keep their extension**: The save dialog suggests the image name with its extension, and the file is written to the exact path chosen.
+
+### Changed
+
+- **Upstream 1.8.0**: Merged upstream 1.7.1 and 1.8.0 (Linux sign-in recovery, workspace eviction, deep links, large downloads).
+- **Save dialog is Linux only**: macOS and Windows keep the approval prompt and collision-safe names in Downloads, as upstream.
+
 ## [2.1.0] - 2026-12-11
 
 ### Added
